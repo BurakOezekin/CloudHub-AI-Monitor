@@ -10,3 +10,6 @@
 !src/CloudHub.Api/wwwroot/index.html
 !src/CloudHub.Api/wwwroot/dashboard.css
 !src/CloudHub.Api/wwwroot/dashboard.js
+
+!src/CloudHub.Api/InfrastructureMonitoring.cs
+!src/CloudHub.Api/PrometheusMetrics.cs
