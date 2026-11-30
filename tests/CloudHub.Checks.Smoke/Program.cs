@@ -100,6 +100,26 @@ try
     clock.Advance(601);
     await Expect(await Preview(expired), HttpStatusCode.NotFound);
     TestMetricStore();
+    var now = DateTimeOffset.UtcNow;
+    var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
+    try
+    {
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+        var metrics = PrometheusMetrics.Render(new Sample(now, new SystemMeasurement(12.5m, null, 42,
+            [new ProcessReading(42, "PRIVATE-PROCESS", 1, 1)])), now);
+        if (!metrics.Contains("cloudhub_cpu_percent 12.5\n") ||
+            !metrics.Contains("cloudhub_disk_used_percent 42\n") ||
+            metrics.Contains("\ncloudhub_ram_percent ") || metrics.Contains("PRIVATE-PROCESS") ||
+            !metrics.Contains("cloudhub_sample_fresh 1\n"))
+            throw new Exception("Invalid Prometheus exposition.");
+        foreach (var missing in new Sample?[] { null, new Sample(now.AddMinutes(-3), new SystemMeasurement(99)) })
+        {
+            var empty = PrometheusMetrics.Render(missing, now);
+            if (!empty.Contains("cloudhub_sample_fresh 0\n") || empty.Contains("\ncloudhub_cpu_percent "))
+                throw new Exception("Missing or stale sample exported as fresh.");
+        }
+    }
+    finally { System.Globalization.CultureInfo.CurrentCulture = oldCulture; }
     Console.WriteLine("PASS: Messfenster, Datenlücken, Anonymisierung, exakte Vorschau, Einmalversand, fehlender Key, Ablauf und Messhistorie.");
 }
 finally { await app.StopAsync(); }
