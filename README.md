@@ -188,3 +188,12 @@ Live-Tests mit Docker Desktop und einem echten Cluster sind zusätzlich zu den C
 
 Tests: `python -m unittest discover -s tests/infrastructure -v` und
 `dotnet run --project tests/CloudHub.Checks.Smoke`.
+
+## Optional: Prometheus und Grafana
+
+Mit Docker Compose lokal starten: `docker compose -f compose.monitoring.yml up --build -d`.
+CloudHub: http://localhost:5081, Prometheus: http://localhost:9090, Grafana: http://localhost:3000.
+Grafana verwendet initial admin/admin; beim ersten Login Passwort ändern. Dashboard „CloudHub PC Monitoring“ ist vorkonfiguriert.
+Windows-Agent wie oben starten. Prometheus erfasst alle 15 Sekunden CPU, RAM und Speicherplatz sowie den Frischeindikator; fehlende oder über 120 Sekunden alte Messwerte werden nicht als Null exportiert. Keine Prozessnamen oder PIDs. Historie sieben Tage in einem Volume. Infrastrukturmetriken bleiben vorerst im bestehenden CloudHub-Dashboard.
+Der Export ist standardmäßig deaktiviert und wird durch Compose aktiviert. Die Host-Prüfung erlaubt zusätzlich ausschließlich GET /metrics für den Compose-Host cloudhub. Alle Ports bleiben lokal gebunden; nicht öffentlich bereitstellen.
+Prüfen: Prometheus Targets (cloudhub UP), Grafana-Dashboard und `dotnet run --project tests/CloudHub.Checks.Smoke`. Stoppen: `docker compose -f compose.monitoring.yml down` (Volumes bleiben erhalten).

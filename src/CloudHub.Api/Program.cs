@@ -31,7 +31,10 @@ catch (Exception error)
 app.Use(async (context, next) =>
 {
     context.Response.Headers.CacheControl = "no-store";
-    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1" or "[::1]"))
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1" or "[::1]") &&
+        !(app.Configuration.GetValue<bool>("Monitoring:PrometheusEnabled") &&
+          HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/metrics" &&
+          context.Request.Host.Host == "cloudhub"))
     {
         context.Response.StatusCode = 400;
         return;
@@ -52,6 +55,15 @@ app.Use(async (context, next) =>
 
 app.MapPcChecks(() => { lock (sync) return samples.ToArray(); });
 app.MapInfrastructure();
+
+if (app.Configuration.GetValue<bool>("Monitoring:PrometheusEnabled"))
+    app.MapGet("/metrics", () =>
+    {
+        Sample? latest;
+        lock (sync) latest = samples.LastOrDefault();
+        return Results.Text(PrometheusMetrics.Render(latest, DateTimeOffset.UtcNow),
+            "text/plain; version=0.0.4; charset=utf-8");
+    });
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
