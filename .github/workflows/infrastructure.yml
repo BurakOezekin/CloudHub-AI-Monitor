@@ -20,4 +20,5 @@ jobs:
       - run: dotnet run --project tests/CloudHub.Checks.Smoke --no-build
       - run: python -m unittest discover -s tests/infrastructure -v
       - run: node --check src/CloudHub.Api/wwwroot/infrastructure.js
+      - run: node --check src/CloudHub.Api/wwwroot/dashboard.js
       - run: docker build -t cloudhub-ci .

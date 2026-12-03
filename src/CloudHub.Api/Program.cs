@@ -117,6 +117,27 @@ app.MapGet("/api/dashboard", () =>
     }
 });
 
+app.MapGet("/api/anomalies", IResult () =>
+{
+    Sample? latest;
+    lock (sync) latest = samples.LastOrDefault();
+    var now = DateTimeOffset.UtcNow;
+    if (latest is null || !AnomalyDetection.IsFresh(latest, now))
+        return Results.Ok(AnomalyDetection.Analyze(latest, [], now));
+    if (store is null)
+        return Results.Json(new { message = "Die Messhistorie ist nicht verfügbar." }, statusCode: 503);
+    try
+    {
+        var baseline = store.AnomalyBaseline(latest.ReceivedAt);
+        return Results.Ok(AnomalyDetection.Analyze(latest, baseline, DateTimeOffset.UtcNow));
+    }
+    catch (Exception error)
+    {
+        app.Logger.LogWarning(error, "Anomalie-Baseline konnte nicht geladen werden.");
+        return Results.Json(new { message = "Die Anomalieerkennung ist derzeit nicht verfügbar." }, statusCode: 503);
+    }
+});
+
 app.MapGet("/api/history", IResult (string? range) =>
 {
     if (store is null)

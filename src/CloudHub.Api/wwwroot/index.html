@@ -46,6 +46,12 @@
         <div id="warnings" aria-live="polite">Warte auf die erste Messung.</div>
       </section>
     </div>
+    <section class="panel process-panel" aria-labelledby="anomaly-heading">
+      <div class="panel-title"><h2 id="anomaly-heading">Adaptive Anomalieerkennung</h2><span class="count">Lokal</span></div>
+      <p class="help">Vergleich mit der letzten Stunde. Abweichungen sind Hinweise, keine Fehlerdiagnosen. Feste Warnschwellen bleiben aktiv.</p>
+      <p id="anomaly-status" class="help" role="status">Warte auf Auswertung …</p>
+      <div class="table-scroll"><table><thead><tr><th>Messwert</th><th>Aktuell</th><th>Typisch (Median)</th><th>Abweichungsgrenze (PP)</th><th>Status</th></tr></thead><tbody id="anomaly-list"></tbody></table></div>
+    </section>
     <section class="panel process-panel" aria-labelledby="process-heading">
       <div class="panel-title"><h2 id="process-heading">Prozesse auf deinem PC</h2></div>
       <p class="help">Top 5 nach CPU und Top 5 nach RAM · Nur lokal sichtbar. Geschützte und beendete Prozesse können fehlen.</p>
