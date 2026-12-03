@@ -90,6 +90,30 @@ internal sealed class MetricStore
         }
     }
 
+    // Bounded raw baseline, exclusive of the current sample (SQLite uses millisecond timestamps).
+    internal Sample[] AnomalyBaseline(DateTimeOffset before)
+    {
+        lock (gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT received_at, cpu_percent, ram_percent, disk_used_percent
+                FROM samples WHERE received_at >= $from AND received_at < $before
+                ORDER BY received_at DESC LIMIT $limit
+                """;
+            command.Parameters.AddWithValue("$from", (before - AnomalyDetection.Window).ToUnixTimeMilliseconds());
+            command.Parameters.AddWithValue("$before", before.ToUnixTimeMilliseconds());
+            command.Parameters.AddWithValue("$limit", AnomalyDetection.MaxSamples);
+            using var reader = command.ExecuteReader();
+            var result = new List<Sample>();
+            while (reader.Read())
+                result.Add(new Sample(DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(0)),
+                    new SystemMeasurement(Read(reader, 1), Read(reader, 2), Read(reader, 3))));
+            return result.ToArray();
+        }
+    }
+
     /// <summary>Fasst einen Zeitraum in höchstens <paramref name="maxPoints"/> Durchschnittswerte zusammen.</summary>
     internal HistoryPoint[] History(TimeSpan range, int maxPoints = 240)
     {

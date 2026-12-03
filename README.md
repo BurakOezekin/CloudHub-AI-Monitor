@@ -17,6 +17,39 @@ Der optionale PC-Assistent fasst eine Minute Messdaten zusammen. Vor einer Analy
 - 60-Sekunden-PC-Check mit Fragefeld, Datenvorschau und optionaler KI-Analyse.
 - Vergleich der Durchschnittswerte zweier Checks innerhalb einer Browsersitzung.
 
+## Adaptive Anomalieerkennung
+
+Das Dashboard zeigt automatisch ungewöhnlich hohe oder niedrige CPU-, RAM- und
+Speicherplatzwerte. Die lokale, unüberwachte statistische Methode lernt bei jeder
+Auswertung einen Median und die Median Absolute Deviation (MAD) aus den letzten
+60 Minuten der SQLite-Rohmessungen vor dem aktuellen Wert (höchstens 720).
+Der aktuelle Messpunkt und spätere Punkte werden ausgeschlossen. Je Messwert
+sind mindestens 30 gültige, zeitlich unterschiedliche Messungen über mindestens
+2 Minuten erforderlich. Fehlende Werte werden nicht als Null interpretiert.
+
+Die Abweichungsgrenze beträgt das Maximum aus 3,5 × 1,4826 × MAD und einer
+Mindestabweichung von 10 Prozentpunkten (CPU), 5 (RAM) bzw. 3 (Speicherplatz).
+Der dimensionslose Score entspricht 3,5 × absolute Abweichung / Grenze;
+ab Score 3,5 gilt der Messwert als anomal (vor Rundung). Eine flache Historie
+führt so nicht bei kleinsten Schwankungen zu Warnungen.
+
+- `GET /api/anomalies` liefert Status, Messzeit und je Metrik aktuellen Wert,
+  Baseline-Größe, Median, Abweichungsgrenze, Score und ggf. Richtung.
+- Ohne aktuelle Messung bzw. nach 15 Sekunden ohne neue Messung wird keine
+  Anomalie gemeldet. Bei unzureichender Historie erscheint die Lernphase,
+  bei nicht verfügbarer SQLite-Historie HTTP 503.
+- Die festen Warnschwellen bleiben unabhängig aktiv. Es erfolgt keine
+  automatische Reparatur, keine externe Modellanfrage, keine zusätzliche
+  Datenspeicherung und keine Änderung der Datenbankstruktur.
+- Die Methode ist ein statistischer AIOps-Einstieg, kein trainiertes neuronales
+  Netz. Regelmäßige Lastwechsel können Hinweise erzeugen; dauerhafte Änderungen
+  werden mit der rollenden Baseline nach und nach normal. Eine Anomalie ist
+  keine Fehlerdiagnose. Docker-/Kubernetes-Historie ist noch nicht vorhanden,
+  deshalb werden diese Metriken hier nicht bewertet.
+
+Die Unit- und SQLite-Tests laufen im vorhandenen Smoke-Test-Projekt und damit
+im bestehenden GitHub-Actions-Workflow.
+
 ## Architektur
 
 ```mermaid

@@ -13,3 +13,5 @@
 
 !src/CloudHub.Api/InfrastructureMonitoring.cs
 !src/CloudHub.Api/PrometheusMetrics.cs
+
+!src/CloudHub.Api/AnomalyDetection.cs

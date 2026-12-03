@@ -348,3 +348,42 @@ byId("analyze").addEventListener("click", async () => {
     byId("analyze").disabled = !activeCheck || !byId("consent").checked || !keyConfigured;
   }
 });
+
+
+// Poll separately: unavailable history must not break the live dashboard.
+async function refreshAnomalies() {
+  const status = byId("anomaly-status"), list = byId("anomaly-list");
+  const format = (value, suffix = "") => Number.isFinite(value) ? number.format(value) + suffix : "–";
+  try {
+    const response = await fetch("/api/anomalies", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("Anomalieerkennung nicht verfügbar.");
+    const report = await response.json();
+    const messages = {
+      waiting: "Warte auf eine Messung.", stale: "Messung veraltet – keine aktuelle Bewertung.",
+      learning: "Lernphase: mindestens 30 gültige Messungen über mindestens 2 Minuten je Messwert.",
+      normal: "Keine ungewöhnliche Abweichung bei den bewertbaren Messwerten.",
+      anomaly: "Ungewöhnliche Abweichung erkannt. Bitte Ursache prüfen."
+    };
+    status.textContent = messages[report.status] ?? "Keine Bewertung verfügbar.";
+    const rows = report.metrics.map(item => {
+      const row = document.createElement("tr");
+      const label = metrics.find(metric => metric.key === item.metric)?.name ?? item.metric;
+      const state = item.status === "anomaly" ? (item.direction === "high" ? "Ungewöhnlich hoch" : "Ungewöhnlich niedrig")
+        : item.status === "learning" ? "Lernphase (" + item.baselineSamples + ")"
+        : item.status === "normal" ? "Normal" : "Kein Wert";
+      for (const value of [label, format(item.current, " %"), format(item.median, " %"), format(item.threshold), state]) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      }
+      return row;
+    });
+    list.replaceChildren(...rows);
+  } catch {
+    status.textContent = "Anomalieerkennung derzeit nicht verfügbar.";
+    list.replaceChildren();
+  } finally {
+    setTimeout(refreshAnomalies, 5000);
+  }
+}
+refreshAnomalies();

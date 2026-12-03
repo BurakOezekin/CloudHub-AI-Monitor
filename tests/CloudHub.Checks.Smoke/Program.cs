@@ -100,6 +100,7 @@ try
     clock.Advance(601);
     await Expect(await Preview(expired), HttpStatusCode.NotFound);
     TestMetricStore();
+    AnomalyDetectionTests.Run();
     var now = DateTimeOffset.UtcNow;
     var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
     try
