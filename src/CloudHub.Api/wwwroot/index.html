@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/dashboard.js" defer></script>
   <script src="/infrastructure.js" defer></script>
+  <script src="/root-causes.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -51,6 +52,12 @@
       <p class="help">Vergleich mit der letzten Stunde. Abweichungen sind Hinweise, keine Fehlerdiagnosen. Feste Warnschwellen bleiben aktiv.</p>
       <p id="anomaly-status" class="help" role="status">Warte auf Auswertung …</p>
       <div class="table-scroll"><table><thead><tr><th>Messwert</th><th>Aktuell</th><th>Typisch (Median)</th><th>Abweichungsgrenze (PP)</th><th>Status</th></tr></thead><tbody id="anomaly-list"></tbody></table></div>
+    </section>
+    <section class="panel process-panel" aria-labelledby="rca-heading">
+      <div class="panel-title"><h2 id="rca-heading">Root Cause Analysis</h2><span class="count">Lokal</span></div>
+      <p class="help">Mögliche Ursachen anhand der Messhistorie. Eine statistische Auffälligkeit beweist keine Ursache. Keine automatische Reparatur.</p>
+      <p id="rca-status" class="help" role="status">Warte auf Auswertung …</p>
+      <div class="table-scroll"><table><thead><tr><th>Hypothese</th><th>Evidenz</th><th>Zeitmuster</th><th>Nächste Prüfung</th></tr></thead><tbody id="rca-list"></tbody></table></div>
     </section>
     <section class="panel process-panel" aria-labelledby="process-heading">
       <div class="panel-title"><h2 id="process-heading">Prozesse auf deinem PC</h2></div>

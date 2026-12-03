@@ -101,6 +101,7 @@ try
     await Expect(await Preview(expired), HttpStatusCode.NotFound);
     TestMetricStore();
     AnomalyDetectionTests.Run();
+    RootCauseAnalysisTests.Run();
     var now = DateTimeOffset.UtcNow;
     var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
     try

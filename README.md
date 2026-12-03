@@ -50,6 +50,31 @@ führt so nicht bei kleinsten Schwankungen zu Warnungen.
 Die Unit- und SQLite-Tests laufen im vorhandenen Smoke-Test-Projekt und damit
 im bestehenden GitHub-Actions-Workflow.
 
+## Root Cause Analysis
+
+Die lokale Ursachenanalyse verwendet dieselbe adaptive Anomalieerkennung und
+SQLite-Rohmesshistorie wie `/api/anomalies`. `GET /api/root-causes` und das
+Dashboard zeigen pro anomalem Messwert eine **Hypothese**, den aktuellen Wert,
+Median, Abweichung in Prozentpunkten, Grenzwert, Anomalie-Score und Anzahl
+der Baseline-Messungen. CPU-, RAM- und Speicherplatzanstiege sowie ungewöhnliche
+Rückgänge werden getrennt eingeordnet.
+
+Ein anhaltendes Muster erfordert mindestens drei aufeinanderfolgende auffällige
+Messungen (inklusive der aktuellen) über mindestens 10 Sekunden innerhalb
+der letzten 30 Sekunden, mit höchstens 15 Sekunden Abstand. Die historischen
+Werte werden gegen die aktuelle Baseline-Grenze verglichen, nicht rückwirkend
+als eigenständige Anomalien klassifiziert. Fehlende, normale oder zu weit
+auseinanderliegende Werte unterbrechen das Muster. Mehrere gleichzeitig
+auffällige Ressourcen sind Hinweise auf mögliche gemeinsame Last, kein Nachweis
+eines kausalen Zusammenhangs.
+
+Ohne frischen Messwert oder ausreichende Baseline werden keine Diagnosen
+erfunden; bei nicht verfügbarer Historie liefert der Endpunkt HTTP 503.
+Keine Prozesshistorie, Logs oder Docker-/Kubernetes-Zeitreihen stehen für diese
+Analyse zur Verfügung. Die Hinweise sind daher auf lokale Systemmetriken
+beschränkt und keine bestätigte Ursachenbestimmung. Es werden weder Daten an
+ein Modell gesendet noch Reparaturen ausgeführt oder zusätzliche Daten gespeichert.
+
 ## Architektur
 
 ```mermaid
