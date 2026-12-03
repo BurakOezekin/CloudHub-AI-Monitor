@@ -7,6 +7,8 @@ COPY src/CloudHub.Api/PcChecks.cs ./
 COPY src/CloudHub.Api/MonitoringModels.cs ./
 COPY src/CloudHub.Api/MetricStore.cs ./
 COPY src/CloudHub.Api/AnomalyDetection.cs ./
+COPY src/CloudHub.Api/RootCauseAnalysis.cs ./
+COPY src/CloudHub.Api/RootCauseEndpoints.cs ./
 COPY src/CloudHub.Api/InfrastructureMonitoring.cs ./
 COPY src/CloudHub.Api/PrometheusMetrics.cs ./
 COPY src/CloudHub.Api/wwwroot/ ./wwwroot/
