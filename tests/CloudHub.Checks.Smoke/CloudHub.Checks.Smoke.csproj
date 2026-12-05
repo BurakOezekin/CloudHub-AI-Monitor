@@ -8,6 +8,7 @@
     <Compile Include="../../src/CloudHub.Api/PcChecks.cs" Link="PcChecks.cs" />
     <Compile Include="../../src/CloudHub.Api/MonitoringModels.cs" Link="MonitoringModels.cs" />
     <Compile Include="../../src/CloudHub.Api/MetricStore.cs" Link="MetricStore.cs" />
+    <Compile Include="../../src/CloudHub.Api/HistoryExport.cs" Link="HistoryExport.cs" />
     <Compile Include="../../src/CloudHub.Api/AnomalyDetection.cs" Link="AnomalyDetection.cs" />
     <Compile Include="../../src/CloudHub.Api/RootCauseAnalysis.cs" Link="RootCauseAnalysis.cs" />
     <Compile Include="../../src/CloudHub.Api/RootCauseEndpoints.cs" Link="RootCauseEndpoints.cs" />
