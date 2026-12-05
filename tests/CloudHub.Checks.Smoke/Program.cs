@@ -102,6 +102,7 @@ try
     TestMetricStore();
     AnomalyDetectionTests.Run();
     RootCauseAnalysisTests.Run();
+    await HistoryExportTests.Run();
     var now = DateTimeOffset.UtcNow;
     var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
     try

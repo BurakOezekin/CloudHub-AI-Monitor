@@ -55,6 +55,7 @@ app.Use(async (context, next) =>
 
 app.MapPcChecks(() => { lock (sync) return samples.ToArray(); });
 app.MapInfrastructure();
+app.MapHistoryExport(store);
 app.MapRootCauses(() => { lock (sync) return samples.LastOrDefault(); }, store);
 
 if (app.Configuration.GetValue<bool>("Monitoring:PrometheusEnabled"))
