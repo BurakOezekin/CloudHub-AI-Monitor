@@ -6,6 +6,7 @@ COPY src/CloudHub.Api/Program.cs ./
 COPY src/CloudHub.Api/PcChecks.cs ./
 COPY src/CloudHub.Api/MonitoringModels.cs ./
 COPY src/CloudHub.Api/MetricStore.cs ./
+COPY src/CloudHub.Api/HistoryExport.cs ./
 COPY src/CloudHub.Api/AnomalyDetection.cs ./
 COPY src/CloudHub.Api/RootCauseAnalysis.cs ./
 COPY src/CloudHub.Api/RootCauseEndpoints.cs ./
