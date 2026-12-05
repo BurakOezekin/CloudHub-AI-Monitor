@@ -19,3 +19,4 @@
 !src/CloudHub.Api/RootCauseEndpoints.cs
 !src/CloudHub.Api/wwwroot/root-causes.js
 !src/CloudHub.Api/wwwroot/infrastructure.js
+!src/CloudHub.Api/HistoryExport.cs

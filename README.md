@@ -75,6 +75,10 @@ Analyse zur Verfügung. Die Hinweise sind daher auf lokale Systemmetriken
 beschränkt und keine bestätigte Ursachenbestimmung. Es werden weder Daten an
 ein Modell gesendet noch Reparaturen ausgeführt oder zusätzliche Daten gespeichert.
 
+## CSV-Export der Messhistorie
+
+Im Dashboard können die aggregierten Messwerte für 1 Stunde, 24 Stunden oder 7 Tage als CSV heruntergeladen werden. Alternativ: `GET /api/history/export?range=1h` (auch `24h`, `7d`). Der Export nutzt dieselbe SQLite-Aggregation wie `/api/history`, enthält UTC-Zeitstempel, CPU-, RAM- und Speicherplatzmittelwerte, CPU-/RAM-Maxima und Stichprobenanzahl. Dezimalzahlen verwenden einen Punkt und die Spalten ein Komma; in Excel ggf. beim CSV-Import entsprechend auswählen. Fehlende Messwerte bleiben leer. Ohne Messwerte enthält die Datei nur die Kopfzeile. Ungültige Zeiträume liefern HTTP 400, nicht verfügbare Historie HTTP 503. Prozessnamen, PIDs und KI-Daten werden nicht exportiert. Es erfolgen keine externen Anfragen und keine zusätzlichen Datenbank-Schreibvorgänge.
+
 ## Architektur
 
 ```mermaid

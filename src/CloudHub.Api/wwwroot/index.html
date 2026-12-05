@@ -37,6 +37,7 @@
             <select id="window"><option value="120">2 Minuten</option><option value="30">30 Sekunden</option><option value="1h">1 Stunde</option><option value="24h">24 Stunden</option><option value="7d">7 Tage</option></select>
           </label>
         </div>
+        <p class="help">CSV-Export: <a href="/api/history/export?range=1h" download>1 Stunde</a> · <a href="/api/history/export?range=24h" download>24 Stunden</a> · <a href="/api/history/export?range=7d" download>7 Tage</a></p>
         <div class="legend"><span class="cpu">CPU</span><span class="ram">RAM</span><span class="disk">Speicherplatz</span></div>
         <div class="plot"><canvas id="chart" role="img" aria-label="Zeitverlauf der Auslastung in Prozent"></canvas>
           <span id="plot-empty">Noch keine Messpunkte</span>
