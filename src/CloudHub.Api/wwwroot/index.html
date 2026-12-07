@@ -10,6 +10,7 @@
   <script src="/dashboard.js" defer></script>
   <script src="/infrastructure.js" defer></script>
   <script src="/root-causes.js" defer></script>
+  <script src="/disk-forecast.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -59,6 +60,12 @@
       <p class="help">Mögliche Ursachen anhand der Messhistorie. Eine statistische Auffälligkeit beweist keine Ursache. Keine automatische Reparatur.</p>
       <p id="rca-status" class="help" role="status">Warte auf Auswertung …</p>
       <div class="table-scroll"><table><thead><tr><th>Hypothese</th><th>Evidenz</th><th>Zeitmuster</th><th>Nächste Prüfung</th></tr></thead><tbody id="rca-list"></tbody></table></div>
+    </section>
+    <section class="panel process-panel" aria-labelledby="forecast-heading">
+      <div class="panel-title"><h2 id="forecast-heading">Speicherplatz-Prognose</h2><span class="count">Lokal</span></div>
+      <p class="help">Linearer Trend des belegten Speicherplatzes aus den letzten 7 Tagen. Eine Fortschreibung, keine Garantie.</p>
+      <p id="forecast-status" class="help" role="status">Warte auf Auswertung …</p>
+      <div class="table-scroll"><table><thead><tr><th>Aktuell belegt</th><th>Trend</th><th>Warnschwelle 90 %</th><th>Voll (100 %)</th><th>Güte (R²)</th></tr></thead><tbody id="forecast-list"></tbody></table></div>
     </section>
     <section class="panel process-panel" aria-labelledby="process-heading">
       <div class="panel-title"><h2 id="process-heading">Prozesse auf deinem PC</h2></div>

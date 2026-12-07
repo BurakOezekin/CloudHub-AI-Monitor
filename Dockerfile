@@ -10,6 +10,7 @@ COPY src/CloudHub.Api/HistoryExport.cs ./
 COPY src/CloudHub.Api/AnomalyDetection.cs ./
 COPY src/CloudHub.Api/RootCauseAnalysis.cs ./
 COPY src/CloudHub.Api/RootCauseEndpoints.cs ./
+COPY src/CloudHub.Api/DiskForecast.cs ./
 COPY src/CloudHub.Api/InfrastructureMonitoring.cs ./
 COPY src/CloudHub.Api/PrometheusMetrics.cs ./
 COPY src/CloudHub.Api/wwwroot/ ./wwwroot/

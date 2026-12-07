@@ -16,6 +16,7 @@ Der optionale PC-Assistent fasst eine Minute Messdaten zusammen. Vor einer Analy
 - Gespeicherte Messhistorie in SQLite mit Ansichten für 1 Stunde, 24 Stunden und 7 Tage.
 - 60-Sekunden-PC-Check mit Fragefeld, Datenvorschau und optionaler KI-Analyse.
 - Vergleich der Durchschnittswerte zweier Checks innerhalb einer Browsersitzung.
+- Speicherplatz-Prognose: wann das Systemlaufwerk voraussichtlich voll ist.
 
 ## Adaptive Anomalieerkennung
 
@@ -74,6 +75,27 @@ Keine Prozesshistorie, Logs oder Docker-/Kubernetes-Zeitreihen stehen für diese
 Analyse zur Verfügung. Die Hinweise sind daher auf lokale Systemmetriken
 beschränkt und keine bestätigte Ursachenbestimmung. Es werden weder Daten an
 ein Modell gesendet noch Reparaturen ausgeführt oder zusätzliche Daten gespeichert.
+
+## Speicherplatz-Prognose
+
+`GET /api/forecast/disk` und das Dashboard schätzen, wann das Systemlaufwerk die
+Warnschwelle von 90 % bzw. 100 % erreicht. Grundlage sind die SQLite-Rohmessungen
+der letzten 7 Tage, zusammengefasst zu 10-Minuten-Durchschnitten. Fehlende Werte
+werden ignoriert, nicht als Null gezählt. Über diese Punkte wird eine lineare
+Regression (kleinste Quadrate) gelegt; der Trend wird in Prozentpunkten pro Tag
+angegeben, die Güte als Bestimmtheitsmaß R².
+
+- `waiting`: noch keine Speicherplatzwerte, `learning`: weniger als 6 Zeitfenster
+  oder weniger als 1 Stunde Historie.
+- `stable`: Änderung unter 0,05 PP/Tag, `decreasing`: Speicherplatz nimmt ab.
+- `rising`: `warningAt` und `fullAt` werden ab der Regressionsgeraden zum
+  aktuellen Zeitpunkt berechnet. Zeitpunkte jenseits eines Jahres werden
+  weggelassen; eine bereits überschrittene Schwelle liefert den aktuellen Zeitpunkt.
+- Ohne verfügbare SQLite-Historie antwortet der Endpunkt mit HTTP 503.
+
+Die Prognose ist eine Fortschreibung, keine Garantie: Einmalige Downloads oder
+Aufräumaktionen verändern den Trend. Es werden keine zusätzlichen Daten gespeichert
+und keine externen Dienste aufgerufen.
 
 ## CSV-Export der Messhistorie
 

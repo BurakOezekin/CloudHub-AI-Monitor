@@ -12,6 +12,7 @@
     <Compile Include="../../src/CloudHub.Api/AnomalyDetection.cs" Link="AnomalyDetection.cs" />
     <Compile Include="../../src/CloudHub.Api/RootCauseAnalysis.cs" Link="RootCauseAnalysis.cs" />
     <Compile Include="../../src/CloudHub.Api/RootCauseEndpoints.cs" Link="RootCauseEndpoints.cs" />
+    <Compile Include="../../src/CloudHub.Api/DiskForecast.cs" Link="DiskForecast.cs" />
     <Compile Include="../../src/CloudHub.Api/PrometheusMetrics.cs" Link="PrometheusMetrics.cs" />
     <Compile Include="../../src/CloudHub.Api/InfrastructureMonitoring.cs" Link="InfrastructureMonitoring.cs" />
   </ItemGroup>
