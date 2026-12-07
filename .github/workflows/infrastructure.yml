@@ -22,4 +22,5 @@ jobs:
       - run: node --check src/CloudHub.Api/wwwroot/infrastructure.js
       - run: node --check src/CloudHub.Api/wwwroot/dashboard.js
       - run: node --check src/CloudHub.Api/wwwroot/root-causes.js
+      - run: node --check src/CloudHub.Api/wwwroot/disk-forecast.js
       - run: docker build -t cloudhub-ci .

@@ -147,6 +147,29 @@ internal sealed class MetricStore
         }
     }
 
+    /// <summary>Durchschnittlich belegter Speicherplatz je Zeitfenster (Zeitpunkt = mittlere Messzeit im Fenster).</summary>
+    internal (DateTimeOffset At, decimal Percent)[] DiskBuckets(DateTimeOffset from, TimeSpan bucket)
+    {
+        lock (gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT CAST(AVG(received_at) AS INTEGER), AVG(disk_used_percent)
+                FROM samples
+                WHERE received_at >= $from AND disk_used_percent IS NOT NULL
+                GROUP BY (received_at - $from) / $bucket ORDER BY 1
+                """;
+            command.Parameters.AddWithValue("$from", from.ToUnixTimeMilliseconds());
+            command.Parameters.AddWithValue("$bucket", Math.Max(1000L, (long)bucket.TotalMilliseconds));
+            using var reader = command.ExecuteReader();
+            var result = new List<(DateTimeOffset, decimal)>();
+            while (reader.Read())
+                result.Add((DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(0)), (decimal)reader.GetDouble(1)));
+            return result.ToArray();
+        }
+    }
+
     private void Prune(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();

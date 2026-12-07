@@ -103,6 +103,7 @@ try
     AnomalyDetectionTests.Run();
     RootCauseAnalysisTests.Run();
     await HistoryExportTests.Run();
+    await DiskForecastTests.Run();
     var now = DateTimeOffset.UtcNow;
     var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
     try
