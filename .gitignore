@@ -44,3 +44,4 @@ screenshots/
 *.evtx
 *.dmp
 *.binlog
+__pycache__/
