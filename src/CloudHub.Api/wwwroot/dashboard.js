@@ -64,7 +64,9 @@ function render() {
     }).join("");
   } else {
     const heading = latest ? "Keine Warnungen" : "Noch keine Auswertung";
-    const description = latest ? "Alle gemeldeten Werte lagen bei der letzten Messung unter ihrer Warnschwelle." : "Die Regeln werden mit jeder neuen Messung geprüft.";
+    const limits = snapshot?.thresholds;
+    const limitText = limits ? ` Schwellen: CPU ${number.format(limits.cpuPercent)} %, RAM ${number.format(limits.ramPercent)} %, Speicherplatz ${number.format(limits.diskUsedPercent)} %.` : "";
+    const description = (latest ? "Alle gemeldeten Werte lagen bei der letzten Messung unter ihrer Warnschwelle." : "Die Regeln werden mit jeder neuen Messung geprüft.") + limitText;
     content = `<div class="empty-alert"><strong>${heading}</strong><p>${description}</p></div>`;
   }
   if (byId("warnings").innerHTML !== content) byId("warnings").innerHTML = content;

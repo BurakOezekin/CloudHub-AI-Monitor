@@ -5,12 +5,21 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true).AddEnvironmentVariables();
 builder.Services.AddHttpClient("OpenRouter", client => client.Timeout = TimeSpan.FromSeconds(120))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHttpClient(AlertNotifier.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers(); // the default request log would write the secret webhook URL
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 var app = builder.Build();
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+var thresholds = AlertThresholds.FromConfiguration(app.Configuration);
+var notifier = AlertNotifier.FromConfiguration(app.Configuration,
+    app.Services.GetRequiredService<IHttpClientFactory>(), app.Logger);
+if (notifier.Enabled)
+    app.Logger.LogInformation("Webhook-Benachrichtigungen aktiv (Pause {Minutes} min je Messwert).", notifier.Cooldown.TotalMinutes);
 
 var samples = new Queue<Sample>();
 var sync = new object();
@@ -95,6 +104,7 @@ app.MapPost("/api/metrics", IResult (SystemMeasurement measurement) =>
         while (samples.Count > 120 || samples.Peek().ReceivedAt < sample.ReceivedAt.AddMinutes(-2))
             samples.Dequeue();
     }
+    notifier.Observe(sample, thresholds.Evaluate(sample.Values));
     try { store?.Add(sample); }
     catch (Exception error) { app.Logger.LogWarning(error, "Messwert konnte nicht gespeichert werden."); }
     return Results.Ok(measurement);
@@ -116,9 +126,16 @@ app.MapGet("/api/dashboard", () =>
         var now = DateTimeOffset.UtcNow;
         var latest = samples.LastOrDefault();
         var history = samples.Where(sample => sample.ReceivedAt >= now.AddMinutes(-2)).ToArray();
-        return Results.Ok(new { now, latest, history, warnings = GetWarnings(latest?.Values) });
+        return Results.Ok(new { now, latest, history, warnings = thresholds.Evaluate(latest?.Values), thresholds });
     }
 });
+
+app.MapGet("/api/alerts", () => Results.Ok(new
+{
+    thresholds,
+    webhookEnabled = notifier.Enabled,
+    cooldownMinutes = notifier.Cooldown.TotalMinutes
+}));
 
 app.MapGet("/api/anomalies", IResult () =>
 {
@@ -151,18 +168,3 @@ app.MapGet("/api/history", IResult (string? range) =>
 });
 
 app.Run();
-
-static List<MetricWarning> GetWarnings(SystemMeasurement? values)
-{
-    var warnings = new List<MetricWarning>();
-    AddIfHigh("cpuPercent", values?.CpuPercent, 90);
-    AddIfHigh("ramPercent", values?.RamPercent, 85);
-    AddIfHigh("diskUsedPercent", values?.DiskUsedPercent, 90);
-    return warnings;
-
-    void AddIfHigh(string metric, decimal? value, decimal threshold)
-    {
-        if (value >= threshold)
-            warnings.Add(new MetricWarning(metric, threshold));
-    }
-}
