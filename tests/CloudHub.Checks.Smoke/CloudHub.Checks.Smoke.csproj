@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/CloudHub.Api/PcChecks.cs" Link="PcChecks.cs" />
+    <Compile Include="../../src/CloudHub.Api/Alerts.cs" Link="Alerts.cs" />
     <Compile Include="../../src/CloudHub.Api/MonitoringModels.cs" Link="MonitoringModels.cs" />
     <Compile Include="../../src/CloudHub.Api/MetricStore.cs" Link="MetricStore.cs" />
     <Compile Include="../../src/CloudHub.Api/HistoryExport.cs" Link="HistoryExport.cs" />

@@ -17,6 +17,7 @@ Der optionale PC-Assistent fasst eine Minute Messdaten zusammen. Vor einer Analy
 - 60-Sekunden-PC-Check mit Fragefeld, Datenvorschau und optionaler KI-Analyse.
 - Vergleich der Durchschnittswerte zweier Checks innerhalb einer Browsersitzung.
 - Speicherplatz-Prognose: wann das Systemlaufwerk voraussichtlich voll ist.
+- Einstellbare Warnschwellen und optionale Webhook-Benachrichtigungen (Discord, Slack, Teams, eigene Empfänger).
 
 ## Adaptive Anomalieerkennung
 
@@ -97,6 +98,36 @@ Die Prognose ist eine Fortschreibung, keine Garantie: Einmalige Downloads oder
 Aufräumaktionen verändern den Trend. Es werden keine zusätzlichen Daten gespeichert
 und keine externen Dienste aufgerufen.
 
+## Warnschwellen und Webhook-Benachrichtigungen
+
+Die Warnschwellen sind standardmäßig CPU 90 %, RAM 85 % und belegter Speicherplatz 90 %.
+Sie lassen sich über `Alerts:CpuPercent`, `Alerts:RamPercent` und `Alerts:DiskUsedPercent`
+(1 bis 100, Dezimalpunkt) in `appsettings.Local.json` oder als Umgebungsvariable ändern,
+z. B. `Alerts__RamPercent=80`. Ungültige Werte verhindern den Start der API mit einer
+verständlichen Fehlermeldung. Das Dashboard zeigt die aktiven Schwellen an,
+`GET /api/alerts` liefert sie zusammen mit dem Benachrichtigungsstatus.
+
+Optional sendet die API eine Nachricht an einen Webhook, sobald ein Messwert seine
+Warnschwelle erreicht:
+
+```powershell
+$env:Alerts__WebhookUrl = 'https://discord.com/api/webhooks/…'
+dotnet run --project .\src\CloudHub.Api -- --urls http://127.0.0.1:5081
+```
+
+- Die JSON-Nachricht enthält `text` (Slack, Teams-Workflows, Mattermost), `content` (Discord)
+  und ein strukturiertes Feld `alerts` mit Messwert, Schwelle und UTC-Zeitpunkt.
+- Gemeldet wird beim Eintritt in den Warnzustand. Solange der Wert erhöht bleibt, folgt keine
+  weitere Nachricht. Derselbe Messwert wird frühestens nach `Alerts:CooldownMinutes`
+  (Standard 15, 1 bis 1440) erneut gemeldet, nachdem er zwischendurch normal war.
+- Gesendet werden nur Messwert-Name, Wert, Schwelle und Zeitpunkt, keine Prozessnamen,
+  PIDs, Rechnernamen oder KI-Daten. Der Versand blockiert die Messannahme nicht,
+  hat ein Zeitlimit von 10 Sekunden und folgt keinen Weiterleitungen.
+- Webhook-URLs enthalten meist ein Geheimnis. Sie gehören in `appsettings.Local.json` oder eine
+  Umgebungsvariable, nicht in versionierte Dateien. Die API schreibt die URL nicht ins Log und
+  gibt sie über die API nicht aus.
+- Ohne `Alerts:WebhookUrl` werden keine externen Anfragen gestellt.
+
 ## CSV-Export der Messhistorie
 
 Im Dashboard können die aggregierten Messwerte für 1 Stunde, 24 Stunden oder 7 Tage als CSV heruntergeladen werden. Alternativ: `GET /api/history/export?range=1h` (auch `24h`, `7d`). Der Export nutzt dieselbe SQLite-Aggregation wie `/api/history`, enthält UTC-Zeitstempel, CPU-, RAM- und Speicherplatzmittelwerte, CPU-/RAM-Maxima und Stichprobenanzahl. Dezimalzahlen verwenden einen Punkt und die Spalten ein Komma; in Excel ggf. beim CSV-Import entsprechend auswählen. Fehlende Messwerte bleiben leer. Ohne Messwerte enthält die Datei nur die Kopfzeile. Ungültige Zeiträume liefern HTTP 400, nicht verfügbare Historie HTTP 503. Prozessnamen, PIDs und KI-Daten werden nicht exportiert. Es erfolgen keine externen Anfragen und keine zusätzlichen Datenbank-Schreibvorgänge.
@@ -145,6 +176,7 @@ Das Dashboard ist unter [http://127.0.0.1:5081](http://127.0.0.1:5081) erreichba
 | GET | `/api/metrics/latest` | Letzte gültige Messung abrufen |
 | GET | `/api/dashboard` | Verlauf und Warnungen abrufen |
 | GET | `/api/history?range=1h` | Gespeicherten Verlauf abrufen (`1h`, `24h`, `7d`) |
+| GET | `/api/alerts` | Aktive Warnschwellen und Webhook-Status |
 | POST | `/api/checks` | PC-Check beginnen |
 | POST | `/api/checks/{id}/preview` | Diagnosevorschau erstellen |
 | POST | `/api/checks/{id}/analyze` | Geprüfte Vorschau an OpenRouter senden |
@@ -156,7 +188,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:5081/api/metrics' -Content
 Invoke-RestMethod 'http://127.0.0.1:5081/api/metrics/latest'
 ```
 
-Bei RAM ≥ 85 % erscheint eine Warnung. Für CPU und belegten Speicherplatz liegt die Schwelle jeweils bei 90 %. Ungültige Prozentwerte führen zu `400 Bad Request`. Vor der ersten Messung liefert `/api/metrics/latest` den Status `404`.
+Bei RAM ≥ 85 % erscheint eine Warnung. Für CPU und belegten Speicherplatz liegt die Schwelle jeweils bei 90 % (Standardwerte, siehe Warnschwellen). Ungültige Prozentwerte führen zu `400 Bad Request`. Vor der ersten Messung liefert `/api/metrics/latest` den Status `404`.
 
 ## Optionaler PC-Assistent
 
