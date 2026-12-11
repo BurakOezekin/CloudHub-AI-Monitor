@@ -33,7 +33,8 @@ do
         var measurement = await WindowsMetrics.SampleAsync();
         using var response = await client.PostAsJsonAsync(endpoint, measurement);
         response.EnsureSuccessStatusCode();
-        Console.WriteLine($"Lokal gesendet | CPU {measurement.CpuPercent:F1} % | RAM {measurement.RamPercent:F1} % | Laufwerk belegt {measurement.DiskUsedPercent:F1} %");
+        Console.WriteLine($"Lokal gesendet | CPU {measurement.CpuPercent:F1} % | RAM {measurement.RamPercent:F1} % | Laufwerk belegt {measurement.DiskUsedPercent:F1} %" +
+            $" | Netz ↓ {Rate(measurement.NetworkInBytesPerSecond)} ↑ {Rate(measurement.NetworkOutBytesPerSecond)} | {measurement.Drives.Length} Laufwerk(e)");
     }
     catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
     {
@@ -50,3 +51,10 @@ do
 } while (!once);
 
 return 0;
+
+static string Rate(decimal? bytesPerSecond) => bytesPerSecond switch
+{
+    null => "–",
+    >= 1048576 => $"{bytesPerSecond / 1048576:F1} MB/s",
+    _ => $"{bytesPerSecond / 1024:F0} KB/s"
+};

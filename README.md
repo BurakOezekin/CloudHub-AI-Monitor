@@ -11,18 +11,20 @@ Der optionale PC-Assistent fasst eine Minute Messdaten zusammen. Vor einer Analy
 ## Funktionen
 
 - CPU-Auslastung, RAM-Belegung und belegter Speicherplatz des Windows-Systemlaufwerks.
+- Netzwerkverkehr (Download und Upload pro Sekunde) mit eigenem Verlauf und Anomalieerkennung.
+- Alle festen Laufwerke (z. B. C:, D:, E:) mit Belegung, freiem Speicher und Warnung bei vollen Datenlaufwerken.
 - Prozessübersicht mit den jeweils fünf größten Verbrauchern nach CPU und RAM.
 - Dashboard mit automatischer Aktualisierung, Live-Verlauf und Warnungen.
 - Gespeicherte Messhistorie in SQLite mit Ansichten für 1 Stunde, 24 Stunden und 7 Tage.
 - 60-Sekunden-PC-Check mit Fragefeld, Datenvorschau und optionaler KI-Analyse.
 - Vergleich der Durchschnittswerte zweier Checks innerhalb einer Browsersitzung.
-- Speicherplatz-Prognose: wann das Systemlaufwerk voraussichtlich voll ist.
+- Speicherplatz-Prognose pro Laufwerk: wann ein Laufwerk voraussichtlich voll ist.
 - Einstellbare Warnschwellen und optionale Webhook-Benachrichtigungen (Discord, Slack, Teams, eigene Empfänger).
 
 ## Adaptive Anomalieerkennung
 
-Das Dashboard zeigt automatisch ungewöhnlich hohe oder niedrige CPU-, RAM- und
-Speicherplatzwerte. Die lokale, unüberwachte statistische Methode lernt bei jeder
+Das Dashboard zeigt automatisch ungewöhnlich hohe oder niedrige CPU-, RAM-,
+Speicherplatz- und Netzwerkwerte. Die lokale, unüberwachte statistische Methode lernt bei jeder
 Auswertung einen Median und die Median Absolute Deviation (MAD) aus den letzten
 60 Minuten der SQLite-Rohmessungen vor dem aktuellen Wert (höchstens 720).
 Der aktuelle Messpunkt und spätere Punkte werden ausgeschlossen. Je Messwert
@@ -58,7 +60,7 @@ Die lokale Ursachenanalyse verwendet dieselbe adaptive Anomalieerkennung und
 SQLite-Rohmesshistorie wie `/api/anomalies`. `GET /api/root-causes` und das
 Dashboard zeigen pro anomalem Messwert eine **Hypothese**, den aktuellen Wert,
 Median, Abweichung in Prozentpunkten, Grenzwert, Anomalie-Score und Anzahl
-der Baseline-Messungen. CPU-, RAM- und Speicherplatzanstiege sowie ungewöhnliche
+der Baseline-Messungen. CPU-, RAM-, Speicherplatz- und Netzwerkanstiege sowie ungewöhnliche
 Rückgänge werden getrennt eingeordnet.
 
 Ein anhaltendes Muster erfordert mindestens drei aufeinanderfolgende auffällige
@@ -95,8 +97,38 @@ angegeben, die Güte als Bestimmtheitsmaß R².
 - Ohne verfügbare SQLite-Historie antwortet der Endpunkt mit HTTP 503.
 
 Die Prognose ist eine Fortschreibung, keine Garantie: Einmalige Downloads oder
-Aufräumaktionen verändern den Trend. Es werden keine zusätzlichen Daten gespeichert
-und keine externen Dienste aufgerufen.
+Aufräumaktionen verändern den Trend. Es werden keine externen Dienste aufgerufen.
+
+## Netzwerk und alle Laufwerke
+
+Der Agent misst im selben 1-Sekunden-Fenster wie die CPU die empfangenen und
+gesendeten Bytes aller aktiven Netzwerkadapter (ohne Loopback und Tunnel) und
+meldet `networkInBytesPerSecond` und `networkOutBytesPerSecond`. Adapter, die
+während des Fensters erscheinen oder deren Zähler zurückgesetzt werden, zählen
+nicht mit. Zusätzlich meldet er unter `drives` alle festen, bereiten Laufwerke
+mit Name, Gesamt- und freiem Speicher; `system: true` markiert das Systemlaufwerk.
+Wechseldatenträger und Netzlaufwerke werden nicht erfasst.
+
+- Das Dashboard zeigt eine Netzwerk-Karte und unter dem Auslastungsverlauf einen
+  eigenen Netzwerkverlauf mit automatisch skalierter Achse (auch für 1 h, 24 h, 7 d).
+- Die Anomalieerkennung bewertet Download und Upload mit derselben Median/MAD-Methode,
+  aber mit einer Mindestabweichung von 2 MiB/s, damit normales Surfen keine Hinweise
+  erzeugt. Die Ursachenanalyse ordnet Netzwerkspitzen und -einbrüche getrennt ein.
+- `GET /api/forecast/drives` liefert für jedes in den letzten 7 Tagen gemeldete
+  Laufwerk den letzten Stand und eine Prognose nach derselben Methode wie oben.
+  Ein Laufwerk, das nicht mehr gemeldet wird, bleibt mit seinem letzten Wert
+  sichtbar, bis seine Messungen nach der Aufbewahrungsfrist gelöscht sind.
+  `GET /api/forecast/disk` bleibt unverändert für das Systemlaufwerk erhalten.
+- Datenlaufwerke, die die Speicherplatz-Schwelle (`Alerts:DiskUsedPercent`) erreichen,
+  erscheinen als Warnung und lösen ggf. eine Webhook-Nachricht aus („Laufwerk D:\ bei 92 %“).
+  Das Systemlaufwerk wird weiterhin über `diskUsedPercent` gemeldet, nicht doppelt.
+- Prometheus erhält `cloudhub_network_receive_bytes_per_second`,
+  `cloudhub_network_transmit_bytes_per_second` und `cloudhub_drive_used_percent{drive="…"}`.
+- Der CSV-Export enthält zusätzlich `net_in_bytes_per_second` und `net_out_bytes_per_second`.
+- Eine bestehende Datenbank wird beim Start automatisch um die neuen Spalten und die
+  Tabelle `drive_samples` erweitert; vorhandene Messungen bleiben erhalten. Ein älterer
+  Agent ohne diese Werte funktioniert weiter, das Dashboard zeigt dann „Kein Wert“
+  bzw. nur das Systemlaufwerk.
 
 ## Warnschwellen und Webhook-Benachrichtigungen
 
@@ -212,7 +244,7 @@ Flint benötigt Budget für interne Verarbeitung und sichtbare Antwort. Die Anfr
 
 ## Daten und Sicherheit
 
-- CPU-, RAM- und Speicherplatzwerte werden zusätzlich in einer lokalen SQLite-Datei gespeichert. Prozessnamen, PIDs, Fragen und Analysevorschauen werden nicht gespeichert und bleiben im Arbeitsspeicher.
+- CPU-, RAM-, Speicherplatz- und Netzwerkwerte sowie Laufwerksbuchstaben mit Größe und freiem Speicher werden zusätzlich in einer lokalen SQLite-Datei gespeichert. Prozessnamen, PIDs, Fragen und Analysevorschauen werden nicht gespeichert und bleiben im Arbeitsspeicher.
 - Die Datenbank liegt standardmäßig unter `%LOCALAPPDATA%\CloudHub\cloudhub.db` und damit außerhalb des Projektordners. Der Pfad lässt sich mit `Storage__DatabasePath` ändern.
 - Gespeicherte Messwerte werden nach sieben Tagen gelöscht. Die Frist lässt sich mit `Storage__RetentionDays` (1 bis 365) ändern. Zum vollständigen Löschen die API beenden und die Datenbankdatei entfernen.
 - Für längere Zeiträume liefert die API Durchschnittswerte mit höchstens 240 Punkten. Ist die Datei nicht beschreibbar, läuft die API ohne Speicherung weiter und schreibt eine Warnung ins Log.

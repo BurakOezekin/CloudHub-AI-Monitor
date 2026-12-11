@@ -61,8 +61,36 @@ internal static class DiskForecast
     }
 }
 
+internal sealed record DriveForecast(string Drive, DateTimeOffset MeasuredAt, decimal UsedPercent,
+    long TotalBytes, long FreeBytes, DiskForecastReport Forecast);
+
 internal static class DiskForecastEndpoints
 {
+    /// <summary>One forecast per fixed drive reported in the last 7 days (empty with an older agent).</summary>
+    internal static void MapDriveForecast(this WebApplication app, MetricStore? store, TimeProvider? clock = null)
+    {
+        clock ??= TimeProvider.System;
+        app.MapGet("/api/forecast/drives", IResult () =>
+        {
+            if (store is null)
+                return Results.Json(new { message = "Die Messhistorie ist nicht verfügbar." }, statusCode: 503);
+            try
+            {
+                var now = clock.GetUtcNow();
+                var drives = store.LatestDrives(now - DiskForecast.Window).Select(drive => new DriveForecast(
+                    drive.Drive, drive.MeasuredAt, drive.UsedPercent, drive.TotalBytes, drive.FreeBytes,
+                    DiskForecast.Analyze(store.DriveBuckets(drive.Drive, now - DiskForecast.Window, DiskForecast.Bucket), now)))
+                    .ToArray();
+                return Results.Ok(new { now, drives });
+            }
+            catch (Exception error)
+            {
+                app.Logger.LogWarning(error, "Laufwerks-Prognose konnte nicht erstellt werden.");
+                return Results.Json(new { message = "Die Prognose ist derzeit nicht verfügbar." }, statusCode: 503);
+            }
+        });
+    }
+
     internal static void MapDiskForecast(this WebApplication app, MetricStore? store, TimeProvider? clock = null)
     {
         clock ??= TimeProvider.System;

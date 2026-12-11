@@ -11,9 +11,9 @@ internal static class HistoryExportTests
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-            var csv = HistoryExport.Render([new HistoryPoint(at, 12.5m, null, 0, 20, null, 2)]);
+            var csv = HistoryExport.Render([new HistoryPoint(at, 12.5m, null, 0, 20, null, 2, 1048576, null)]);
             var rows = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-            if (rows.Length != 2 || rows[1] != "2026-12-05T00:00:00.0000000Z,12.5,,0,20,,2")
+            if (rows.Length != 2 || rows[1] != "2026-12-05T00:00:00.0000000Z,12.5,,0,20,,2,1048576,")
                 throw new Exception("CSV timestamp, invariant numbers or missing fields incorrect.");
             if (HistoryExport.Render([]) != rows[0] + "\r\n")
                 throw new Exception("An empty export must contain only the header.");
@@ -44,7 +44,7 @@ internal static class HistoryExportTests
                     var body = await response.Content.ReadAsStringAsync();
                     if (response.Content.Headers.ContentType?.MediaType != "text/csv" ||
                         response.Content.Headers.ContentDisposition?.ToString().Contains("cloudhub-history-" + range + ".csv") != true ||
-                        !body.Contains(",12.5,50,,12.5,50,1\r\n") || body.Contains("PRIVATE-CSV-PROCESS"))
+                        !body.Contains(",12.5,50,,12.5,50,1,,\r\n") || body.Contains("PRIVATE-CSV-PROCESS"))
                         throw new Exception("CSV download headers, history or privacy incorrect.");
                 }
                 using var invalid = await client.GetAsync("/api/history/export?range=invalid");

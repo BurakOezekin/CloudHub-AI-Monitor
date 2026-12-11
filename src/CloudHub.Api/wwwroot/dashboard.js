@@ -5,6 +5,19 @@ const metrics = [
   { key: "ramPercent", name: "Arbeitsspeicher", css: "ram", caption: "Physischer RAM belegt" },
   { key: "diskUsedPercent", name: "Systemlaufwerk", css: "disk", caption: "Speicherplatz belegt" }
 ];
+const rateMetrics = [
+  { key: "networkInBytesPerSecond", name: "Download", css: "net-in", arrow: "↓" },
+  { key: "networkOutBytesPerSecond", name: "Upload", css: "net-out", arrow: "↑" }
+];
+// Bytes per second in binary units, e.g. "1,2 MB/s".
+function formatRate(value) {
+  if (!Number.isFinite(value)) return "–";
+  const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
+  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: value < 10 && index > 0 ? 1 : 0 }).format(value) + " " + units[index];
+}
+const driveName = metric => metric.startsWith("drive:") ? "Laufwerk " + metric.slice(6) : null;
 const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 const clock = new Intl.DateTimeFormat("de-DE", { timeStyle: "medium" });
 const byId = id => document.getElementById(id);
@@ -19,7 +32,12 @@ byId("metrics").innerHTML = metrics.map(metric => `
     <p class="value"><span class="digits">–</span><span class="unit">%</span></p>
     <div class="track" aria-hidden="true"><div class="fill" style="width:0%"></div></div>
     <span class="caption">${metric.caption}</span>
-  </article>`).join("");
+  </article>`).join("") + `
+  <article id="network" class="metric net">
+    <div class="metric-head"><h2>Netzwerk</h2><span class="metric-state">Wartet</span></div>
+    <p class="rates">${rateMetrics.map(rate => `<span class="${rate.css}"><span class="sr-only">${rate.name}</span><span aria-hidden="true">${rate.arrow}</span> <b>–</b></span>`).join("")}</p>
+    <span class="caption">Download und Upload aller aktiven Adapter</span>
+  </article>`;
 
 function serverTime() {
   return snapshot ? Date.parse(snapshot.now) + performance.now() - snapshotAt : Date.now();
@@ -50,6 +68,11 @@ function render() {
     badge.textContent = !present ? "Kein Wert" : state !== "live" ? "Letzter Wert" : warn ? "Warnung" : "Normal";
     badge.classList.toggle("warn", warn && state === "live");
   }
+  const network = byId("network");
+  const networkPresent = rateMetrics.some(rate => Number.isFinite(latest?.values[rate.key]));
+  for (const rate of rateMetrics)
+    network.querySelector("." + rate.css + " b").textContent = formatRate(latest?.values[rate.key]);
+  network.querySelector(".metric-state").textContent = !networkPresent ? "Kein Wert" : state !== "live" ? "Letzter Wert" : "Live";
 
   const count = byId("count");
   count.textContent = latest ? warnings.length : "–";
@@ -58,9 +81,13 @@ function render() {
   if (warnings.length) {
     content = warnings.map(warning => {
       const metric = metrics.find(item => item.key === warning.metric);
-      if (!metric) return "";
-      return `<div class="warning"><span class="symbol" aria-hidden="true">!</span><div><strong>${metric.name} erhöht</strong>
-        <small>Gemessen: ${number.format(latest.values[metric.key])} % · Schwelle: ${number.format(warning.threshold)} %</small></div></div>`;
+      const drive = driveName(warning.metric);
+      const value = metric ? latest.values[metric.key]
+        : latest.values.drives?.find(item => "drive:" + item.name === warning.metric)?.usedPercent;
+      if ((!metric && !drive) || !Number.isFinite(value)) return "";
+      const label = metric ? metric.name + " erhöht" : escapeHtml(drive) + " fast voll";
+      return `<div class="warning"><span class="symbol" aria-hidden="true">!</span><div><strong>${label}</strong>
+        <small>Gemessen: ${number.format(value)} % · Schwelle: ${number.format(warning.threshold)} %</small></div></div>`;
     }).join("");
   } else {
     const heading = latest ? "Keine Warnungen" : "Noch keine Auswertung";
@@ -74,29 +101,49 @@ function render() {
   renderProcesses(latest?.values.processes ?? []);
 }
 
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+
 function drawChart() {
-  const ctx = chart.getContext("2d");
-  const width = chart.clientWidth, height = chart.clientHeight;
+  drawPlot(chart, metrics, byId("plot-empty"), null);
+  drawPlot(byId("net-chart"), rateMetrics, byId("net-plot-empty"), formatRate);
+}
+
+// Percent series use a fixed 0–100 axis; rate series (formatter given) scale to their maximum.
+function drawPlot(canvas, series, plotEmpty, formatter) {
+  const ctx = canvas.getContext("2d");
+  const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!ctx || width < 80 || height < 80) return;
   const ratio = window.devicePixelRatio || 1;
-  chart.width = Math.round(width * ratio);
-  chart.height = Math.round(height * ratio);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
   ctx.scale(ratio, ratio);
-  const left = 36, right = width - 6, top = 10, bottom = height - 24;
+  const right = width - 6, top = 10, bottom = height - 24;
   const selected = byId("window").value, range = ranges[selected];
   const end = serverTime(), seconds = range ? range.seconds : Number(selected), start = end - seconds * 1000;
   const source = range ? (stored?.range === selected ? stored.points : []) : snapshot?.history ?? [];
   const history = source.filter(point => Date.parse(point.receivedAt) >= start);
   const maxGap = range ? Math.max(15000, seconds * 1000 / 240 * 2.5) : 15000;
-  const plotEmpty = byId("plot-empty");
-  plotEmpty.hidden = history.length > 0;
+  const hasValues = history.some(point => series.some(item => Number.isFinite(point.values[item.key])));
+  plotEmpty.hidden = hasValues;
   plotEmpty.textContent = range && storedError ? storedError : "Noch keine Messpunkte";
+  // Round the rate axis up to 1/2/5 × 10^n in the displayed unit (KB/s, MB/s …) so labels stay readable.
+  let max = 100;
+  if (formatter) {
+    const peak = Math.max(1024, ...history.flatMap(point => series.map(item => point.values[item.key]).filter(Number.isFinite)));
+    let unit = 1;
+    while (peak / unit >= 1024 && unit < 1024 ** 3) unit *= 1024;
+    const scaled = peak / unit, magnitude = 10 ** Math.floor(Math.log10(scaled));
+    max = [1, 2, 5, 10].map(step => step * magnitude).find(value => value >= scaled) * unit;
+  }
+  const left = formatter ? 62 : 36;
   ctx.font = '11px "Segoe UI", sans-serif';
   for (const percent of [100, 75, 50, 25, 0]) {
     const y = bottom - (bottom - top) * percent / 100;
     ctx.fillStyle = "#b0c1cd";
     ctx.textAlign = "left";
-    ctx.fillText(percent + "%", 0, y + 4);
+    ctx.fillText(formatter ? formatter(max * percent / 100) : percent + "%", 0, y + 4);
     ctx.beginPath();
     ctx.strokeStyle = "#344a5a";
     ctx.moveTo(left, y);
@@ -108,8 +155,8 @@ function drawChart() {
     ctx.textAlign = fraction === 0 ? "left" : fraction === 1 ? "right" : "center";
     ctx.fillText(label, left + fraction * (right - left), height - 4);
   }
-  for (const metric of metrics) {
-    const legend = document.querySelector(".legend ." + metric.css);
+  for (const metric of series) {
+    const legend = canvas.closest(".plot-group").querySelector(".legend ." + metric.css);
     const color = getComputedStyle(legend).getPropertyValue("--accent").trim();
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = 2;
@@ -119,7 +166,7 @@ function drawChart() {
       if (!Number.isFinite(value)) { previous = null; continue; }
       const time = Date.parse(point.receivedAt);
       const x = left + (time - start) / (end - start) * (right - left);
-      const y = bottom - value / 100 * (bottom - top);
+      const y = bottom - Math.min(value, max) / max * (bottom - top);
       if (previous && time - previous.time <= maxGap) {
         ctx.beginPath();
         ctx.moveTo(previous.x, previous.y);
@@ -168,7 +215,8 @@ async function loadStoredHistory(force) {
       range: data.range,
       points: data.points.map(point => ({
         receivedAt: point.at,
-        values: { cpuPercent: point.cpuPercent, ramPercent: point.ramPercent, diskUsedPercent: point.diskUsedPercent }
+        values: { cpuPercent: point.cpuPercent, ramPercent: point.ramPercent, diskUsedPercent: point.diskUsedPercent,
+          networkInBytesPerSecond: point.networkInBytesPerSecond, networkOutBytesPerSecond: point.networkOutBytesPerSecond }
       }))
     };
     storedError = "";
@@ -182,7 +230,9 @@ async function loadStoredHistory(force) {
 
 byId("window").addEventListener("change", () => { drawChart(); loadStoredHistory(true); });
 setInterval(() => loadStoredHistory(false), 5000);
-new ResizeObserver(drawChart).observe(chart);
+const resizeObserver = new ResizeObserver(drawChart);
+resizeObserver.observe(chart);
+resizeObserver.observe(byId("net-chart"));
 refresh();
 
 function renderProcesses(processes) {
@@ -369,13 +419,15 @@ async function refreshAnomalies() {
     status.textContent = messages[report.status] ?? "Keine Bewertung verfügbar.";
     const rows = report.metrics.map(item => {
       const row = document.createElement("tr");
-      const label = metrics.find(metric => metric.key === item.metric)?.name ?? item.metric;
+      const rate = rateMetrics.find(metric => metric.key === item.metric);
+      const label = (rate ? "Netzwerk " + rate.name : metrics.find(metric => metric.key === item.metric)?.name) ?? item.metric;
+      const value = (v, suffix) => rate ? formatRate(v) : format(v, suffix);
       const state = item.status === "anomaly" ? (item.direction === "high" ? "Ungewöhnlich hoch" : "Ungewöhnlich niedrig")
         : item.status === "learning" ? "Lernphase (" + item.baselineSamples + ")"
         : item.status === "normal" ? "Normal" : "Kein Wert";
-      for (const value of [label, format(item.current, " %"), format(item.median, " %"), format(item.threshold), state]) {
+      for (const text of [label, value(item.current, " %"), value(item.median, " %"), value(item.threshold, " PP"), state]) {
         const cell = document.createElement("td");
-        cell.textContent = value;
+        cell.textContent = text;
         row.append(cell);
       }
       return row;

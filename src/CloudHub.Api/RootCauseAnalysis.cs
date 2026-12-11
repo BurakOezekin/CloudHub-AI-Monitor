@@ -37,14 +37,8 @@ internal static class RootCauseAnalysis
             {
                 if (latest.ReceivedAt - s.ReceivedAt > TimeSpan.FromSeconds(30) ||
                     last - s.ReceivedAt > AnomalyDetection.MaxAge) break;
-                decimal? value = m.Metric switch
-                {
-                    "cpuPercent" => s.Values.CpuPercent,
-                    "ramPercent" => s.Values.RamPercent,
-                    "diskUsedPercent" => s.Values.DiskUsedPercent,
-                    _ => null
-                };
-                if (value is not (>= 0 and <= 100)) break;
+                var value = AnomalyDetection.Value(s.Values, m.Metric);
+                if (!AnomalyDetection.Valid(m.Metric, value)) break;
                 var deviation = high ? value.Value - median : median - value.Value;
                 if (deviation < threshold) break;
                 count++;
@@ -64,6 +58,13 @@ internal static class RootCauseAnalysis
                     "Prüfen, ob Aufgaben planmäßig beendet wurden oder unerwartet ausgefallen sind."),
                 ("ramPercent", false) => ("Ungewöhnlicher Rückgang der RAM-Belegung",
                     "Prüfen, ob Programme beendet oder Speicher planmäßig freigegeben wurde."),
+                ("networkInBytesPerSecond", true) => ("Ungewöhnlich hoher Download, z. B. Update, Synchronisation oder Streaming",
+                    "Laufende Downloads, Cloud-Synchronisation und Updates prüfen (Ressourcenmonitor → Netzwerk)."),
+                ("networkOutBytesPerSecond", true) => ("Ungewöhnlich hoher Upload, z. B. Backup, Synchronisation oder Freigabe",
+                    "Backups, Cloud-Synchronisation und Programme mit Upload prüfen (Ressourcenmonitor → Netzwerk)."),
+                ("networkInBytesPerSecond", false) or ("networkOutBytesPerSecond", false) =>
+                    ("Ungewöhnlicher Rückgang des Netzwerkverkehrs",
+                    "Prüfen, ob eine Übertragung planmäßig beendet wurde oder die Verbindung unterbrochen ist."),
                 _ => ("Ungewöhnlicher Rückgang des belegten Speicherplatzes",
                     "Prüfen, ob Dateien verschoben oder bereinigt wurden.")
             };

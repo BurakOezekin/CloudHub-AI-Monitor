@@ -104,6 +104,7 @@ try
     RootCauseAnalysisTests.Run();
     await HistoryExportTests.Run();
     await DiskForecastTests.Run();
+    await NetworkAndDriveTests.Run();
     await AlertTests.Run();
     var now = DateTimeOffset.UtcNow;
     var oldCulture = System.Globalization.CultureInfo.CurrentCulture;

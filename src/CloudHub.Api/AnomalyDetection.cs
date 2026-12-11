@@ -30,7 +30,10 @@ internal static class AnomalyDetection
         [
             Evaluate("cpuPercent", s => s.CpuPercent, 10m),
             Evaluate("ramPercent", s => s.RamPercent, 5m),
-            Evaluate("diskUsedPercent", s => s.DiskUsedPercent, 3m)
+            Evaluate("diskUsedPercent", s => s.DiskUsedPercent, 3m),
+            // Network is bursty; the floor (2 MiB/s) keeps ordinary browsing from raising hints.
+            Evaluate("networkInBytesPerSecond", s => s.NetworkInBytesPerSecond, NetworkMinimumDelta),
+            Evaluate("networkOutBytesPerSecond", s => s.NetworkOutBytesPerSecond, NetworkMinimumDelta)
         ];
         var status = metrics.Any(m => m.Status == "anomaly") ? "anomaly"
             : metrics.Any(m => m.Status == "normal") ? "normal" : "learning";
@@ -39,8 +42,8 @@ internal static class AnomalyDetection
         MetricAnomaly Evaluate(string metric, Func<SystemMeasurement, decimal?> select, decimal minimumDelta)
         {
             var current = select(latest.Values);
-            if (!Valid(current)) return new(metric, "missing", null, 0);
-            var baseline = prior.Where(s => Valid(select(s.Values))).ToArray();
+            if (!Valid(metric, current)) return new(metric, "missing", null, 0);
+            var baseline = prior.Where(s => Valid(metric, select(s.Values))).ToArray();
             if (baseline.Length < MinSamples ||
                 baseline[0].ReceivedAt - baseline[^1].ReceivedAt < TimeSpan.FromMinutes(2))
                 return new(metric, "learning", current, baseline.Length);
@@ -60,7 +63,23 @@ internal static class AnomalyDetection
         }
     }
 
-    private static bool Valid(decimal? value) => value is >= 0 and <= 100;
+    internal const decimal NetworkMinimumDelta = 2_097_152m;
+
+    internal static bool IsRate(string metric) => metric.StartsWith("network", StringComparison.Ordinal);
+
+    internal static decimal? Value(SystemMeasurement values, string metric) => metric switch
+    {
+        "cpuPercent" => values.CpuPercent,
+        "ramPercent" => values.RamPercent,
+        "diskUsedPercent" => values.DiskUsedPercent,
+        "networkInBytesPerSecond" => values.NetworkInBytesPerSecond,
+        "networkOutBytesPerSecond" => values.NetworkOutBytesPerSecond,
+        _ => null
+    };
+
+    // Percentages are bounded to 0..100; network rates only need to be non-negative.
+    internal static bool Valid(string metric, decimal? value) =>
+        IsRate(metric) ? value is >= 0 : value is >= 0 and <= 100;
 
     private static decimal Median(decimal[] values)
     {

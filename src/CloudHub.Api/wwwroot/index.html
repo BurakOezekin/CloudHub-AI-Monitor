@@ -39,9 +39,17 @@
           </label>
         </div>
         <p class="help">CSV-Export: <a href="/api/history/export?range=1h" download>1 Stunde</a> · <a href="/api/history/export?range=24h" download>24 Stunden</a> · <a href="/api/history/export?range=7d" download>7 Tage</a></p>
-        <div class="legend"><span class="cpu">CPU</span><span class="ram">RAM</span><span class="disk">Speicherplatz</span></div>
-        <div class="plot"><canvas id="chart" role="img" aria-label="Zeitverlauf der Auslastung in Prozent"></canvas>
-          <span id="plot-empty">Noch keine Messpunkte</span>
+        <div class="plot-group">
+          <div class="legend"><span class="cpu">CPU</span><span class="ram">RAM</span><span class="disk">Speicherplatz</span></div>
+          <div class="plot"><canvas id="chart" role="img" aria-label="Zeitverlauf der Auslastung in Prozent"></canvas>
+            <span id="plot-empty">Noch keine Messpunkte</span>
+          </div>
+        </div>
+        <div class="plot-group">
+          <div class="legend"><span class="net-in">Download</span><span class="net-out">Upload</span></div>
+          <div class="plot plot-small"><canvas id="net-chart" role="img" aria-label="Zeitverlauf des Netzwerkverkehrs"></canvas>
+            <span id="net-plot-empty">Noch keine Messpunkte</span>
+          </div>
         </div>
       </section>
       <section class="panel alerts" aria-labelledby="alert-heading">
@@ -53,7 +61,7 @@
       <div class="panel-title"><h2 id="anomaly-heading">Adaptive Anomalieerkennung</h2><span class="count">Lokal</span></div>
       <p class="help">Vergleich mit der letzten Stunde. Abweichungen sind Hinweise, keine Fehlerdiagnosen. Feste Warnschwellen bleiben aktiv.</p>
       <p id="anomaly-status" class="help" role="status">Warte auf Auswertung …</p>
-      <div class="table-scroll"><table><thead><tr><th>Messwert</th><th>Aktuell</th><th>Typisch (Median)</th><th>Abweichungsgrenze (PP)</th><th>Status</th></tr></thead><tbody id="anomaly-list"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Messwert</th><th>Aktuell</th><th>Typisch (Median)</th><th>Abweichungsgrenze</th><th>Status</th></tr></thead><tbody id="anomaly-list"></tbody></table></div>
     </section>
     <section class="panel process-panel" aria-labelledby="rca-heading">
       <div class="panel-title"><h2 id="rca-heading">Root Cause Analysis</h2><span class="count">Lokal</span></div>
@@ -62,10 +70,10 @@
       <div class="table-scroll"><table><thead><tr><th>Hypothese</th><th>Evidenz</th><th>Zeitmuster</th><th>Nächste Prüfung</th></tr></thead><tbody id="rca-list"></tbody></table></div>
     </section>
     <section class="panel process-panel" aria-labelledby="forecast-heading">
-      <div class="panel-title"><h2 id="forecast-heading">Speicherplatz-Prognose</h2><span class="count">Lokal</span></div>
-      <p class="help">Linearer Trend des belegten Speicherplatzes aus den letzten 7 Tagen. Eine Fortschreibung, keine Garantie.</p>
+      <div class="panel-title"><h2 id="forecast-heading">Laufwerke &amp; Speicherplatz-Prognose</h2><span class="count">Lokal</span></div>
+      <p class="help">Alle festen Laufwerke mit linearem Trend des belegten Speicherplatzes aus den letzten 7 Tagen. Eine Fortschreibung, keine Garantie.</p>
       <p id="forecast-status" class="help" role="status">Warte auf Auswertung …</p>
-      <div class="table-scroll"><table><thead><tr><th>Aktuell belegt</th><th>Trend</th><th>Warnschwelle 90 %</th><th>Voll (100 %)</th><th>Güte (R²)</th></tr></thead><tbody id="forecast-list"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Laufwerk</th><th>Belegt</th><th>Frei / Gesamt</th><th>Trend</th><th>Warnschwelle 90 %</th><th>Voll (100 %)</th><th>Güte (R²)</th></tr></thead><tbody id="forecast-list"></tbody></table></div>
     </section>
     <section class="panel process-panel" aria-labelledby="process-heading">
       <div class="panel-title"><h2 id="process-heading">Prozesse auf deinem PC</h2></div>

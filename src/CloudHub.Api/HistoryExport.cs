@@ -27,7 +27,7 @@ internal static class HistoryExport
 
     internal static string Render(IEnumerable<HistoryPoint> points)
     {
-        var csv = new StringBuilder("timestamp_utc,cpu_percent,ram_percent,disk_used_percent,cpu_max_percent,ram_max_percent,samples\r\n");
+        var csv = new StringBuilder("timestamp_utc,cpu_percent,ram_percent,disk_used_percent,cpu_max_percent,ram_max_percent,samples,net_in_bytes_per_second,net_out_bytes_per_second\r\n");
         foreach (var point in points)
         {
             csv.Append(point.At.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)).Append(',')
@@ -36,7 +36,9 @@ internal static class HistoryExport
                 .Append(Number(point.DiskUsedPercent)).Append(',')
                 .Append(Number(point.CpuMaxPercent)).Append(',')
                 .Append(Number(point.RamMaxPercent)).Append(',')
-                .Append(point.Samples.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+                .Append(point.Samples.ToString(CultureInfo.InvariantCulture)).Append(',')
+                .Append(Number(point.NetworkInBytesPerSecond)).Append(',')
+                .Append(Number(point.NetworkOutBytesPerSecond)).Append("\r\n");
         }
         return csv.ToString();
     }

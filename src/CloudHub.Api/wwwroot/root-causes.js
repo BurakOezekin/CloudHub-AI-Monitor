@@ -18,9 +18,13 @@
       const rows = report.diagnoses.map(d => {
         const row = document.createElement("tr");
         const e = d.evidence;
-        const evidence = number(e.current) + " % (Median " + number(e.median) + " %, Δ " +
-          number(e.deviationPoints) + " PP, Grenze " + number(e.threshold) + " PP, Score " +
-          number(e.score) + ", Baseline n=" + e.baselineSamples + ")";
+        // Network metrics are rates in bytes per second; all other metrics are percentages.
+        const rate = d.metric.startsWith("network");
+        const value = v => rate ? formatRate(v) : number(v) + " %";
+        const delta = v => rate ? formatRate(v) : number(v) + " PP";
+        const evidence = value(e.current) + " (Median " + value(e.median) + ", Δ " +
+          (e.deviationPoints < 0 ? "−" + delta(-e.deviationPoints) : delta(e.deviationPoints)) +
+          ", Grenze " + delta(e.threshold) + ", Score " + number(e.score) + ", Baseline n=" + e.baselineSamples + ")";
         const pattern = (d.pattern === "sustained" ? "Anhaltend" : "Kurz / nicht bestätigt") +
           " · " + e.consecutiveSamples + " Messungen / " + number(e.spanSeconds) + " s";
         for (const value of [d.hypothesis, evidence, pattern, d.nextCheck]) {
