@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-internal sealed record SystemMeasurement(decimal CpuPercent, decimal RamPercent, decimal DiskUsedPercent, ProcessReading[] Processes);
+internal sealed record SystemMeasurement(decimal CpuPercent, decimal RamPercent, decimal DiskUsedPercent, ProcessReading[] Processes,
+    decimal? NetworkInBytesPerSecond, decimal? NetworkOutBytesPerSecond, DriveReading[] Drives);
+internal sealed record DriveReading(string Name, long TotalBytes, long FreeBytes, bool System);
 
 internal static class WindowsMetrics
 {
@@ -9,8 +11,10 @@ internal static class WindowsMetrics
     {
         var start = ReadCpuTimes();
         using var processes = new ProcessSnapshot();
+        var network = new NetworkSnapshot();
         await Task.Delay(TimeSpan.FromSeconds(1));
         var end = ReadCpuTimes();
+        var (networkIn, networkOut) = network.Finish();
 
         // Windows zählt Leerlauf zur Kernelzeit. Nur die Differenzen im Messfenster zählen.
         long total = end.Total - start.Total;
@@ -30,7 +34,28 @@ internal static class WindowsMetrics
             throw new IOException("Das Systemlaufwerk meldet keine Kapazität.");
 
         decimal diskUsed = Math.Round(100m * (capacity - systemDrive.TotalFreeSpace) / capacity, 1);
-        return new SystemMeasurement(cpu, memory.MemoryLoad, diskUsed, processes.Finish());
+        return new SystemMeasurement(cpu, memory.MemoryLoad, diskUsed, processes.Finish(),
+            networkIn, networkOut, ReadDrives(systemDrive.Name));
+    }
+
+    // Fixed, ready drives only: removable media, network shares and empty card readers are skipped.
+    private static DriveReading[] ReadDrives(string systemDrive)
+    {
+        var drives = new List<DriveReading>();
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (drive.DriveType != DriveType.Fixed || !drive.IsReady || drive.TotalSize <= 0) continue;
+                drives.Add(new DriveReading(drive.Name, drive.TotalSize, drive.TotalFreeSpace,
+                    string.Equals(drive.Name, systemDrive, StringComparison.OrdinalIgnoreCase)));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // A drive can become unavailable between listing and reading.
+            }
+        }
+        return drives.OrderBy(drive => drive.Name, StringComparer.OrdinalIgnoreCase).Take(26).ToArray();
     }
 
     private static (long Idle, long Total) ReadCpuTimes()

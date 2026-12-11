@@ -4,6 +4,8 @@ using System.Text.Json;
 
 internal sealed record AlertThresholds(decimal CpuPercent, decimal RamPercent, decimal DiskUsedPercent)
 {
+    internal const string DrivePrefix = "drive:";
+
     internal static readonly AlertThresholds Default = new(90, 85, 90);
 
     internal static AlertThresholds FromConfiguration(IConfiguration configuration) => new(
@@ -27,6 +29,9 @@ internal sealed record AlertThresholds(decimal CpuPercent, decimal RamPercent, d
         AddIfHigh("cpuPercent", values?.CpuPercent, CpuPercent);
         AddIfHigh("ramPercent", values?.RamPercent, RamPercent);
         AddIfHigh("diskUsedPercent", values?.DiskUsedPercent, DiskUsedPercent);
+        // The system drive is already covered by diskUsedPercent.
+        foreach (var drive in values?.Drives ?? [])
+            if (!drive.System) AddIfHigh(DrivePrefix + drive.Name, drive.UsedPercent, DiskUsedPercent);
         return warnings;
 
         void AddIfHigh(string metric, decimal? value, decimal threshold)
@@ -112,7 +117,7 @@ internal sealed class AlertNotifier
     internal static object Payload(IReadOnlyList<AlertNotification> alerts)
     {
         var lines = alerts.Select(alert =>
-            $"⚠️ CloudHub: {Names.GetValueOrDefault(alert.Metric, alert.Metric)} bei " +
+            $"⚠️ CloudHub: {Name(alert.Metric)} bei " +
             $"{alert.Value.ToString("0.#", CultureInfo.InvariantCulture)} % " +
             $"(Schwelle {alert.Threshold.ToString("0.#", CultureInfo.InvariantCulture)} %)");
         var text = string.Join("\n", lines);
@@ -162,11 +167,18 @@ internal sealed class AlertNotifier
         return false;
     }
 
+    private static string Name(string metric) =>
+        metric.StartsWith(AlertThresholds.DrivePrefix, StringComparison.Ordinal)
+            ? "Laufwerk " + metric[AlertThresholds.DrivePrefix.Length..]
+            : Names.GetValueOrDefault(metric, metric);
+
     private static decimal? Value(SystemMeasurement values, string metric) => metric switch
     {
         "cpuPercent" => values.CpuPercent,
         "ramPercent" => values.RamPercent,
         "diskUsedPercent" => values.DiskUsedPercent,
+        _ when metric.StartsWith(AlertThresholds.DrivePrefix, StringComparison.Ordinal) =>
+            values.Drives?.FirstOrDefault(drive => drive.Name == metric[AlertThresholds.DrivePrefix.Length..])?.UsedPercent,
         _ => null
     };
 }

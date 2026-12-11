@@ -67,6 +67,7 @@ app.MapInfrastructure();
 app.MapHistoryExport(store);
 app.MapRootCauses(() => { lock (sync) return samples.LastOrDefault(); }, store);
 app.MapDiskForecast(store);
+app.MapDriveForecast(store);
 
 if (app.Configuration.GetValue<bool>("Monitoring:PrometheusEnabled"))
     app.MapGet("/metrics", () =>
@@ -96,6 +97,19 @@ app.MapPost("/api/metrics", IResult (SystemMeasurement measurement) =>
          process.Pid <= 0 || string.IsNullOrWhiteSpace(process.Name) || process.Name.Length > 128 ||
          process.CpuPercent is < 0 or > 100 || process.RamMb is < 0 or > 10000000)))
         return Results.BadRequest(new { message = "Ungültige Prozessmessung." });
+
+    // 1e12 bytes/s (8 Tbit/s) is far above any local link and rejects garbage values.
+    if (measurement.NetworkInBytesPerSecond is < 0 or > 1_000_000_000_000m ||
+        measurement.NetworkOutBytesPerSecond is < 0 or > 1_000_000_000_000m)
+        return Results.BadRequest(new { message = "Netzwerkwerte müssen zwischen 0 und 10¹² Byte/s liegen." });
+
+    if (measurement.Drives is { } drives &&
+        (drives.Length > 26 || drives.Count(drive => drive?.System == true) > 1 ||
+         drives.Any(drive => drive is null || string.IsNullOrWhiteSpace(drive.Name) || drive.Name.Length > 64 ||
+             drive.Name.Any(char.IsControl) || drive.TotalBytes <= 0 || drive.FreeBytes < 0 ||
+             drive.FreeBytes > drive.TotalBytes) ||
+         drives.Select(drive => drive.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != drives.Length))
+        return Results.BadRequest(new { message = "Ungültige Laufwerksmessung." });
 
     var sample = new Sample(DateTimeOffset.UtcNow, measurement);
     lock (sync)
